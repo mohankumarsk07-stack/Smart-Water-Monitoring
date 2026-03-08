@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html>
+<head>
+
+<title>Smart Water Monitoring</title>
+
+<meta name="viewport" content="width=device-width, initial-scale=1">
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<style>
+
+body{
+font-family:Arial;
+background:white;
+color:black;
+text-align:center;
+transition:0.5s;
+margin:0;
+}
+
+h1{
+color:#0077ff;
+}
+
+.card{
+background:#f1f5f9;
+width:320px;
+margin:20px auto;
+padding:20px;
+border-radius:12px;
+box-shadow:0 0 10px rgba(0,0,0,0.2);
+}
+
+.value{
+font-size:35px;
+color:#0077ff;
+}
+
+.status{
+font-size:28px;
+}
+
+button{
+padding:10px 20px;
+font-size:16px;
+background:#0077ff;
+color:white;
+border:none;
+border-radius:8px;
+cursor:pointer;
+}
+
+button:hover{
+background:#0057c7;
+}
+
+</style>
+
+</head>
+
+<body>
+
+<h1>Smart Water Monitoring</h1>
+
+<div class="card">
+<h2>Water Level</h2>
+<div class="value" id="level">-- %</div>
+</div>
+
+<div class="card">
+<h2>Motor Status</h2>
+<div class="status" id="motor">OFF</div>
+</div>
+
+<div class="card">
+<h2>Water Quality</h2>
+<div class="status" id="quality">--</div>
+</div>
+
+<div class="card">
+<h2>Water Level Graph</h2>
+<canvas id="chart"></canvas>
+</div>
+
+<br>
+
+<button onclick="downloadCSV()">Download Data</button>
+
+<audio id="alarm" src="https://www.soundjay.com/buttons/beep-07.wav"></audio>
+
+<script>
+
+const token="OzF-Hyebzs0lxku6pjT837J3u5CexXO7";
+
+let levels=[];
+let times=[];
+
+const ctx=document.getElementById("chart").getContext("2d");
+
+const chart=new Chart(ctx,{
+type:"line",
+data:{
+labels:times,
+datasets:[{
+label:"Water Level %",
+data:levels,
+borderColor:"blue",
+fill:false
+}]
+},
+options:{
+scales:{
+y:{
+min:0,
+max:100
+}
+}
+}
+});
+
+async function updateData(){
+
+try{
+
+let levelResponse=await fetch(`https://blynk.cloud/external/api/get?token=${token}&v0`);
+let level=await levelResponse.text();
+
+let motorResponse=await fetch(`https://blynk.cloud/external/api/get?token=${token}&v1`);
+let motorValue=await motorResponse.text();
+
+let qualityResponse=await fetch(`https://blynk.cloud/external/api/get?token=${token}&v2`);
+let quality=await qualityResponse.text();
+
+let motorText="OFF";
+
+if(motorValue=="1"){
+motorText="ON";
+}
+
+if(motorValue=="2"){
+motorText="DANGER";
+}
+
+document.getElementById("level").innerHTML=level+" %";
+document.getElementById("motor").innerHTML=motorText;
+document.getElementById("quality").innerHTML=quality;
+
+let time=new Date().toLocaleTimeString();
+
+levels.push(level);
+times.push(time);
+
+if(levels.length>20){
+levels.shift();
+times.shift();
+}
+
+chart.update();
+
+if(motorText=="DANGER"){
+document.body.style.background="red";
+document.getElementById("alarm").play();
+}else{
+document.body.style.background="white";
+}
+
+}catch(e){
+console.log("Error",e);
+}
+
+}
+
+setInterval(updateData,2000);
+
+function downloadCSV(){
+
+let csv="Time,Water Level\n";
+
+for(let i=0;i<levels.length;i++){
+csv+=times[i]+","+levels[i]+"\n";
+}
+
+let blob=new Blob([csv],{type:"text/csv"});
+
+let link=document.createElement("a");
+
+link.href=URL.createObjectURL(blob);
+
+link.download="water_data.csv";
+
+link.click();
+
+}
+
+</script>
+
+</body>
+</html>
